@@ -60,3 +60,16 @@ export async function copyText(text: string): Promise<boolean> {
     }
   }
 }
+
+export async function copyImageBlob(blob: Blob): Promise<boolean> {
+  try {
+    if (!navigator.clipboard || typeof ClipboardItem === 'undefined') {
+      return false;
+    }
+    const mime = blob.type || 'image/png';
+    await navigator.clipboard.write([new ClipboardItem({ [mime]: blob })]);
+    return true;
+  } catch {
+    return false;
+  }
+}

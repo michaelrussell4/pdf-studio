@@ -15,17 +15,31 @@ A fast, zero-server, privacy-first browser utility for organizing PDFs and proce
 - Split & slice: extract custom page ranges (e.g. `1-3, 5, 8-10`), split into individual 1-page PDFs (`.zip`), or split every `N` pages (`.zip`)
 - Optional AcroForm flattening on export via `pdf-lib`
 
+### Transparent Background Maker
+- Auto-detects the border background color and removes it instantaneously with live preview
+- **Flood Fill** (preserves matching interior details) and **Global** (color-key everywhere) modes
+- Interactive **Erase Pocket** click tool to punch out enclosed regions (e.g. inside letters like `O`, `A`, `e`) plus **Pick Color** eyedropper
+- Adjustable **Tolerance**, **Edge Softness** feathering, **Defringe** halo removal, and **Auto-Trim** with custom padding
+- Backdrop switcher (Checkerboard, Dark, Light, Indigo), draggable **Split Compare** slider, and **Hold Original** peek
+- Full-resolution **PNG / WebP** download, **Copy PNG**, batch **ZIP** export, and one-click handoff to **To SVG** or **Compress**
+
 ### Raster to SVG Vectorizer
-- Drop one or multiple PNG, JPG, or WebP images
+- Drop or paste (`Ctrl+V`) one or multiple PNG, JPG, or WebP images
 - Live side-by-side **Original vs. Vectorized SVG** comparison with checkerboard transparency toggle
 - Presets (`Posterized`, `Detailed`, `Curvy`, `Sharp`, `Grayscale`, `Silhouette`) plus fine controls for color count, path simplification, smoothness, and trace resolution
-- Copy sanitized SVG markup, download individual `.svg`, or batch-trace & download all as `.zip`
+- Copy sanitized SVG markup, download individual `.svg`, send directly to **Transparent BG**, or batch-trace & download all as `.zip`
 
 ### Batch Image Compressor
-- Upload multiple PNG, JPG, WebP, or BMP images
+- Upload, drop, or paste (`Ctrl+V`) multiple PNG, JPG, WebP, or BMP images
+- Live auto-compression with debounced preview updates
 - Convert to **WebP**, **JPEG** (customizable background color for transparency), or lossless **PNG**
 - Resize with max width/height presets (`Original`, `1920×1080`, `1280×720`, `800×800`) without upscaling
-- Quality slider, total savings summary, click-to-inspect preview modal, individual download, and **Download All (.zip)**
+- Quality slider, total savings summary, click-to-inspect preview modal, one-click handoff to **Transparent BG**, individual download, and **Download All (.zip)**
+
+### Fast Local UX
+- Each tool is lazy-loaded on demand and stays mounted once visited so loaded files persist across tab switches
+- Press `Ctrl+V` (or `Cmd+V`) on any tab to paste images or screenshots directly from your clipboard
+- Keyboard-accessible tablist (`ArrowLeft` / `ArrowRight` / `Home` / `End`)
 
 ## Local Development
 

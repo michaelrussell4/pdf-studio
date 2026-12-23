@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { PDFDocument, degrees } from 'pdf-lib';
 import {
   CheckSquare,
@@ -21,8 +21,16 @@ import {
 import { pdfjsLib } from '../utils/pdfWorkerSetup.ts';
 import { downloadBlob, downloadZip, type ZipEntry } from '../utils/download.ts';
 import { chunkPages, ensureExtension, parsePageRange, stripExtension } from '../utils/pdfHelpers.ts';
+import { usePasteFiles } from '../utils/usePasteFiles.ts';
+import { yieldToMain } from '../utils/yieldToMain.ts';
 import { useToast } from '../components/Toast.tsx';
 import { ModalDialog } from '../components/ModalDialog.tsx';
+import type { HandoffFile } from './BackgroundRemover.tsx';
+
+export interface PdfWorkbenchProps {
+  active: boolean;
+  incomingFile?: HandoffFile | null;
+}
 
 interface LoadedSource {
   id: string;
@@ -90,9 +98,10 @@ async function imageFileToSinglePagePdf(file: File): Promise<ArrayBuffer> {
   return saved.slice().buffer as ArrayBuffer;
 }
 
-export function PdfWorkbench() {
+export function PdfWorkbench({ active, incomingFile }: PdfWorkbenchProps) {
   const { notify, announce } = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
+  const handledNonceRef = useRef<number | null>(null);
 
   const [sources, setSources] = useState<LoadedSource[]>([]);
   const [pages, setPages] = useState<PageCard[]>([]);
@@ -163,6 +172,7 @@ export function PdfWorkbench() {
                 thumbUrl: canvas.toDataURL('image/png'),
                 selected: false,
               });
+              if (pageNum % 2 === 0) await yieldToMain();
             }
           } finally {
             await loadingTask.destroy();
@@ -182,6 +192,18 @@ export function PdfWorkbench() {
       }
     },
     [notify],
+  );
+
+  useEffect(() => {
+    if (!incomingFile || handledNonceRef.current === incomingFile.nonce) return;
+    handledNonceRef.current = incomingFile.nonce;
+    void loadFiles([incomingFile.file]);
+  }, [incomingFile, loadFiles]);
+
+  usePasteFiles(
+    active,
+    (files) => void loadFiles(files),
+    (f) => f.type.startsWith('image/') || f.type === 'application/pdf',
   );
 
   const buildPdfBytes = useCallback(
@@ -270,6 +292,7 @@ export function PdfWorkbench() {
           name: `${base}-${partLabel}.pdf`,
           data: partBytes,
         });
+        await yieldToMain();
       }
       await downloadZip(entries, `${base}-split.zip`);
       notify(`Downloaded ${chunks.length} PDFs inside ${base}-split.zip.`);
@@ -680,7 +703,7 @@ export function PdfWorkbench() {
                       setDragIdx(null);
                       setDropTargetIdx(null);
                     }}
-                    className="studio-card flex flex-col overflow-hidden transition-transform duration-150"
+                    className="studio-card pdf-card-item flex flex-col overflow-hidden transition-transform duration-150"
                     style={{
                       borderColor: isDropTarget
                         ? 'var(--accent)'

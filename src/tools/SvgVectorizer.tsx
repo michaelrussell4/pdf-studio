@@ -1,11 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ImageTracer from 'imagetracerjs';
-import { Copy, Download, FolderArchive, Grid, Trash2, Upload, X } from 'lucide-react';
+import { Copy, Download, FolderArchive, Grid, Trash2, Upload, Wand2, X } from 'lucide-react';
 import { copyText, downloadText, downloadZip, type ZipEntry } from '../utils/download.ts';
 import { formatBytes } from '../utils/imageHelpers.ts';
 import { stripExtension } from '../utils/pdfHelpers.ts';
 import { sanitizeSvgString } from '../utils/sanitize.ts';
+import { usePasteFiles } from '../utils/usePasteFiles.ts';
+import { yieldToMain } from '../utils/yieldToMain.ts';
+import { RangeSlider } from '../components/RangeSlider.tsx';
 import { useToast } from '../components/Toast.tsx';
+import type { HandoffFile } from './BackgroundRemover.tsx';
+
+export interface SvgVectorizerProps {
+  active: boolean;
+  incomingFile?: HandoffFile | null;
+  onSendFile?: (file: File, target: 'transparent' | 'compress' | 'pdf') => void;
+}
 
 interface VectorPreset {
   id: string;
@@ -73,10 +83,11 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   });
 }
 
-export function SvgVectorizer() {
+export function SvgVectorizer({ active, incomingFile, onSendFile }: SvgVectorizerProps) {
   const { notify } = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
   const queueRef = useRef<QueuedRaster[]>([]);
+  const handledNonceRef = useRef<number | null>(null);
 
   const [queue, setQueue] = useState<QueuedRaster[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -136,10 +147,24 @@ export function SvgVectorizer() {
       }
 
       setQueue((prev) => [...prev, ...added]);
-      setActiveId((prev) => prev ?? added[0].id);
+      setActiveId(added[0].id);
       notify(`Loaded ${added.length} image${added.length === 1 ? '' : 's'} for vectorizing.`);
     },
     [notify],
+  );
+
+  // Accept cross-tool handoff files
+  useEffect(() => {
+    if (!incomingFile || handledNonceRef.current === incomingFile.nonce) return;
+    handledNonceRef.current = incomingFile.nonce;
+    void addFiles([incomingFile.file]);
+  }, [incomingFile, addFiles]);
+
+  // Ctrl+V paste support while tab is active
+  usePasteFiles(
+    active,
+    (files) => void addFiles(files),
+    (f) => f.type.startsWith('image/'),
   );
 
   // Re-trace the active item whenever image or settings change
@@ -197,6 +222,7 @@ export function SvgVectorizer() {
         const img = await loadImage(item.previewUrl);
         const svg = traceElementToSvg(img, preset, colors, pathOmit, smoothness, maxDim);
         entries.push({ name: `${stripExtension(item.name)}.svg`, data: svg });
+        await yieldToMain();
       }
       await downloadZip(entries, 'vectorized-svgs.zip');
       notify(`Exported ${entries.length} SVGs to vectorized-svgs.zip.`);
@@ -248,6 +274,17 @@ export function SvgVectorizer() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {activeItem && onSendFile && (
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => onSendFile(activeItem.file, 'transparent')}
+                title="Remove background before tracing"
+              >
+                <Wand2 className="h-4 w-4" />
+                <span>Remove BG</span>
+              </button>
+            )}
             <button
               type="button"
               className="btn-secondary"
@@ -307,64 +344,44 @@ export function SvgVectorizer() {
             </select>
           </label>
 
-          <label className="space-y-1 text-xs">
-            <span className="font-medium tabular-nums" style={{ color: 'var(--text-sub)' }}>
-              Colors: {preset === 'silhouette' ? '2 (locked)' : colors}
-            </span>
-            <input
-              type="range"
-              min={2}
-              max={32}
-              value={preset === 'silhouette' ? 2 : colors}
-              disabled={preset === 'silhouette'}
-              onChange={(e) => setColors(Number(e.target.value))}
-              className="mt-2.5 w-full"
-            />
-          </label>
+          <RangeSlider
+            label="Colors"
+            min={2}
+            max={32}
+            value={preset === 'silhouette' ? 2 : colors}
+            disabled={preset === 'silhouette'}
+            displayValue={preset === 'silhouette' ? '2' : String(colors)}
+            onChange={(v) => setColors(v)}
+          />
 
-          <label className="space-y-1 text-xs">
-            <span className="font-medium tabular-nums" style={{ color: 'var(--text-sub)' }}>
-              Path Simplify: {pathOmit}
-            </span>
-            <input
-              type="range"
-              min={0}
-              max={32}
-              value={pathOmit}
-              onChange={(e) => setPathOmit(Number(e.target.value))}
-              className="mt-2.5 w-full"
-            />
-          </label>
+          <RangeSlider
+            label="Path Simplify"
+            min={0}
+            max={32}
+            value={pathOmit}
+            displayValue={String(pathOmit)}
+            onChange={(v) => setPathOmit(v)}
+          />
 
-          <label className="space-y-1 text-xs">
-            <span className="font-medium tabular-nums" style={{ color: 'var(--text-sub)' }}>
-              Smoothness: {smoothness.toFixed(1)}
-            </span>
-            <input
-              type="range"
-              min={0.5}
-              max={4}
-              step={0.5}
-              value={smoothness}
-              onChange={(e) => setSmoothness(Number(e.target.value))}
-              className="mt-2.5 w-full"
-            />
-          </label>
+          <RangeSlider
+            label="Smoothness"
+            min={0.5}
+            max={4}
+            step={0.5}
+            value={smoothness}
+            displayValue={smoothness.toFixed(1)}
+            onChange={(v) => setSmoothness(v)}
+          />
 
-          <label className="space-y-1 text-xs">
-            <span className="font-medium tabular-nums" style={{ color: 'var(--text-sub)' }}>
-              Trace Size: {maxDim}px
-            </span>
-            <input
-              type="range"
-              min={256}
-              max={1024}
-              step={64}
-              value={maxDim}
-              onChange={(e) => setMaxDim(Number(e.target.value))}
-              className="mt-2.5 w-full"
-            />
-          </label>
+          <RangeSlider
+            label="Trace Size"
+            min={256}
+            max={1024}
+            step={64}
+            value={maxDim}
+            displayValue={`${maxDim}px`}
+            onChange={(v) => setMaxDim(v)}
+          />
         </div>
       </div>
 
@@ -450,7 +467,11 @@ export function SvgVectorizer() {
                 to batch-vectorize and download as a ZIP.
               </p>
             </div>
-            <span className="btn-secondary mt-1 pointer-events-none text-xs">Browse Images</span>
+            <div className="mt-1 flex flex-wrap items-center justify-center gap-2 text-xs">
+              <span className="btn-secondary pointer-events-none">Browse Images</span>
+              <span className="kbd-hint">Ctrl+V</span>
+              <span style={{ color: 'var(--text-sub)' }}>to paste</span>
+            </div>
           </button>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">

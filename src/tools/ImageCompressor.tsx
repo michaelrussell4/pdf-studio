@@ -1,10 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Download, Eye, FolderArchive, RefreshCw, Trash2, Upload, X } from 'lucide-react';
+import { Download, Eye, FolderArchive, RefreshCw, Trash2, Upload, Wand2, X } from 'lucide-react';
 import { downloadBlob, downloadZip } from '../utils/download.ts';
 import { computeTargetDimensions, formatBytes, percentSaved } from '../utils/imageHelpers.ts';
 import { stripExtension } from '../utils/pdfHelpers.ts';
+import { usePasteFiles } from '../utils/usePasteFiles.ts';
+import { yieldToMain } from '../utils/yieldToMain.ts';
 import { useToast } from '../components/Toast.tsx';
 import { ModalDialog } from '../components/ModalDialog.tsx';
+import { RangeSlider } from '../components/RangeSlider.tsx';
+import type { HandoffFile } from './BackgroundRemover.tsx';
+
+export interface ImageCompressorProps {
+  active: boolean;
+  incomingFile?: HandoffFile | null;
+  onSendFile?: (file: File, target: 'transparent' | 'svg' | 'pdf') => void;
+}
 
 type OutputMime = 'image/webp' | 'image/jpeg' | 'image/png';
 
@@ -34,11 +44,14 @@ const SIZE_PRESETS = [
   { label: '800×800', w: 800, h: 800 },
 ];
 
-export function ImageCompressor() {
+export function ImageCompressor({ active, incomingFile, onSendFile }: ImageCompressorProps) {
   const { notify } = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
   const sourcesRef = useRef<SourceEntry[]>([]);
   const itemsRef = useRef<CompressedEntry[]>([]);
+  const runIdRef = useRef(0);
+  const handledNonceRef = useRef<number | null>(null);
+  const skipNextAutoRef = useRef(true);
 
   const [sources, setSources] = useState<SourceEntry[]>([]);
   const [items, setItems] = useState<CompressedEntry[]>([]);
@@ -76,6 +89,7 @@ export function ImageCompressor() {
       bg = jpegBg,
     ) => {
       if (sourceList.length === 0) {
+        runIdRef.current += 1;
         setItems((prev) => {
           prev.forEach((p) => URL.revokeObjectURL(p.previewUrl));
           return [];
@@ -83,10 +97,15 @@ export function ImageCompressor() {
         return;
       }
 
+      const myRun = ++runIdRef.current;
       setBusy(true);
       const results: CompressedEntry[] = [];
       try {
         for (const src of sourceList) {
+          if (myRun !== runIdRef.current) {
+            results.forEach((r) => URL.revokeObjectURL(r.previewUrl));
+            return;
+          }
           const img = await new Promise<HTMLImageElement>((resolve, reject) => {
             const el = new Image();
             el.onload = () => resolve(el);
@@ -124,6 +143,12 @@ export function ImageCompressor() {
               previewUrl: URL.createObjectURL(blob),
             });
           }
+          await yieldToMain();
+        }
+
+        if (myRun !== runIdRef.current) {
+          results.forEach((r) => URL.revokeObjectURL(r.previewUrl));
+          return;
         }
 
         setItems((prev) => {
@@ -131,9 +156,13 @@ export function ImageCompressor() {
           return results;
         });
       } catch (err) {
-        notify(`Compression failed: ${err instanceof Error ? err.message : String(err)}`, 'error');
+        if (myRun === runIdRef.current) {
+          notify(`Compression failed: ${err instanceof Error ? err.message : String(err)}`, 'error');
+        }
       } finally {
-        setBusy(false);
+        if (myRun === runIdRef.current) {
+          setBusy(false);
+        }
       }
     },
     [maxWidth, maxHeight, format, quality, jpegBg, notify],
@@ -154,12 +183,40 @@ export function ImageCompressor() {
         originalUrl: URL.createObjectURL(file),
       }));
 
-      const nextSources = [...sources, ...added];
+      const nextSources = [...sourcesRef.current, ...added];
+      skipNextAutoRef.current = true;
       setSources(nextSources);
       await processBatch(nextSources);
       notify(`Processed ${valid.length} image${valid.length === 1 ? '' : 's'}.`);
     },
-    [sources, processBatch, notify],
+    [processBatch, notify],
+  );
+
+  // Auto-reprocess smoothly when settings change
+  useEffect(() => {
+    if (skipNextAutoRef.current) {
+      skipNextAutoRef.current = false;
+      return;
+    }
+    if (sources.length === 0) return;
+    const timer = window.setTimeout(() => {
+      void processBatch(sources, maxWidth, maxHeight, format, quality, jpegBg);
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [maxWidth, maxHeight, format, quality, jpegBg, sources, processBatch]);
+
+  // Accept cross-tool handoff files
+  useEffect(() => {
+    if (!incomingFile || handledNonceRef.current === incomingFile.nonce) return;
+    handledNonceRef.current = incomingFile.nonce;
+    void addFiles([incomingFile.file]);
+  }, [incomingFile, addFiles]);
+
+  // Ctrl+V paste support while tab is active
+  usePasteFiles(
+    active,
+    (files) => void addFiles(files),
+    (f) => f.type.startsWith('image/'),
   );
 
   const removeItem = (id: string) => {
@@ -227,6 +284,7 @@ export function ImageCompressor() {
                 type="button"
                 className="btn-secondary !px-2.5 !py-1 !text-xs"
                 onClick={() => {
+                  skipNextAutoRef.current = true;
                   setMaxWidth(preset.w);
                   setMaxHeight(preset.h);
                   if (sources.length > 0) {
@@ -246,7 +304,7 @@ export function ImageCompressor() {
             onClick={() => void processBatch(sources)}
           >
             <RefreshCw className={`h-4 w-4 ${busy ? 'animate-spin' : ''}`} />
-            <span>{busy ? 'Processing…' : 'Re-process All'}</span>
+            <span>{busy ? 'Updating…' : 'Re-process'}</span>
           </button>
         </div>
 
@@ -269,21 +327,16 @@ export function ImageCompressor() {
             </select>
           </label>
 
-          <label className="space-y-1 text-xs">
-            <span className="font-medium tabular-nums" style={{ color: 'var(--text-sub)' }}>
-              Quality: {format === 'image/png' ? 'Lossless' : `${Math.round(quality * 100)}%`}
-            </span>
-            <input
-              type="range"
-              min={0.1}
-              max={1}
-              step={0.05}
-              value={quality}
-              disabled={format === 'image/png'}
-              onChange={(e) => setQuality(Number(e.target.value))}
-              className="mt-2.5 w-full"
-            />
-          </label>
+          <RangeSlider
+            label="Quality"
+            min={0.1}
+            max={1}
+            step={0.05}
+            value={quality}
+            disabled={format === 'image/png'}
+            displayValue={format === 'image/png' ? 'Lossless' : `${Math.round(quality * 100)}%`}
+            onChange={(v) => setQuality(v)}
+          />
 
           <label className="space-y-1 text-xs">
             <span className="font-medium" style={{ color: 'var(--text-sub)' }}>
@@ -362,8 +415,10 @@ export function ImageCompressor() {
               : 'Drop more images here to add to the batch'}
           </div>
           {items.length === 0 && (
-            <div className="text-xs" style={{ color: 'var(--text-sub)' }}>
-              Resized, converted, and compressed locally using HTML5 Canvas.
+            <div className="flex flex-wrap items-center justify-center gap-2 text-xs" style={{ color: 'var(--text-sub)' }}>
+              <span>Live auto-compression via HTML5 Canvas.</span>
+              <span className="kbd-hint">Ctrl+V</span>
+              <span>to paste</span>
             </div>
           )}
         </button>
@@ -443,6 +498,20 @@ export function ImageCompressor() {
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1.5">
+                    {onSendFile && (
+                      <button
+                        type="button"
+                        className="btn-icon"
+                        onClick={() => {
+                          const src = sources.find((s) => s.id === item.id);
+                          if (src) onSendFile(src.file, 'transparent');
+                        }}
+                        title="Make background transparent"
+                        aria-label={`Make ${item.name} background transparent`}
+                      >
+                        <Wand2 className="h-4 w-4" />
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="btn-icon"
@@ -489,14 +558,32 @@ export function ImageCompressor() {
         }
         footer={
           inspectItem ? (
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={() => downloadBlob(inspectItem.blob, inspectItem.name)}
-            >
-              <Download className="h-4 w-4" />
-              <span>Download {inspectItem.name}</span>
-            </button>
+            <>
+              {onSendFile && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    const src = sources.find((s) => s.id === inspectItem.id);
+                    if (src) {
+                      onSendFile(src.file, 'transparent');
+                      setInspectItem(null);
+                    }
+                  }}
+                >
+                  <Wand2 className="h-4 w-4" />
+                  <span>Make Transparent</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => downloadBlob(inspectItem.blob, inspectItem.name)}
+              >
+                <Download className="h-4 w-4" />
+                <span>Download {inspectItem.name}</span>
+              </button>
+            </>
           ) : undefined
         }
       >
