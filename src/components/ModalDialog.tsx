@@ -78,9 +78,9 @@ export function ModalDialog({
         style={{ borderColor: 'var(--border-subtle)' }}
       >
         <div className="min-w-0">
-          <h1 id={titleId} className="truncate text-base font-semibold" style={{ color: 'var(--text-main)' }}>
+          <h2 id={titleId} className="truncate text-base font-semibold tracking-tight" style={{ color: 'var(--text-main)' }}>
             {title}
-          </h1>
+          </h2>
           {subtitle && (
             <p className="mt-0.5 truncate text-xs" style={{ color: 'var(--text-sub)' }}>
               {subtitle}

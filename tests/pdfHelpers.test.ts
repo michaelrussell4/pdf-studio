@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { chunkPages, ensureExtension, parsePageRange, stripExtension } from '../src/utils/pdfHelpers.ts';
-import { computeTargetDimensions, formatBytes, percentSaved } from '../src/utils/imageHelpers.ts';
+import {
+  chunkPages,
+  ensureExtension,
+  formatBytes,
+  parsePageRange,
+  stripExtension,
+} from '../src/utils/pdfHelpers.ts';
 
 describe('parsePageRange', () => {
   it('returns all pages when input is blank', () => {
@@ -29,7 +34,7 @@ describe('chunkPages', () => {
   });
 });
 
-describe('filename helpers', () => {
+describe('filename and size helpers', () => {
   it('ensures requested extension case-insensitively', () => {
     expect(ensureExtension('report', 'pdf')).toBe('report.pdf');
     expect(ensureExtension('report.PDF', '.pdf')).toBe('report.PDF');
@@ -37,38 +42,14 @@ describe('filename helpers', () => {
   });
 
   it('strips final extension', () => {
-    expect(stripExtension('photo.final.png')).toBe('photo.final');
+    expect(stripExtension('archive.final.pdf')).toBe('archive.final');
     expect(stripExtension('README')).toBe('README');
   });
-});
 
-describe('computeTargetDimensions', () => {
-  it('fits within bounding box while preserving aspect ratio', () => {
-    expect(computeTargetDimensions(4000, 2000, 1000, 1000)).toEqual({ width: 1000, height: 500 });
-    expect(computeTargetDimensions(1000, 2000, 1000, 500)).toEqual({ width: 250, height: 500 });
-  });
-
-  it('never upscales smaller images', () => {
-    expect(computeTargetDimensions(640, 480, 1920, 1080)).toEqual({ width: 640, height: 480 });
-  });
-
-  it('treats 0 max dimensions as unconstrained', () => {
-    expect(computeTargetDimensions(2560, 1440, 0, 0)).toEqual({ width: 2560, height: 1440 });
-    expect(computeTargetDimensions(2560, 1440, 1280, 0)).toEqual({ width: 1280, height: 720 });
-  });
-});
-
-describe('formatBytes and percentSaved', () => {
-  it('formats bytes into readable units', () => {
+  it('formats bytes cleanly', () => {
     expect(formatBytes(0)).toBe('0 B');
     expect(formatBytes(512)).toBe('512 B');
     expect(formatBytes(2048)).toBe('2.0 KB');
-    expect(formatBytes(1024 * 1024 * 1.5)).toBe('1.5 MB');
-  });
-
-  it('calculates rounded percentage saved', () => {
-    expect(percentSaved(1000, 250)).toBe(75);
-    expect(percentSaved(1000, 1200)).toBe(-20);
-    expect(percentSaved(0, 100)).toBe(0);
+    expect(formatBytes(1024 * 1024 * 1.25)).toBe('1.25 MB');
   });
 });

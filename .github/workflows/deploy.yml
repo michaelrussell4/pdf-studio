@@ -1,4 +1,4 @@
-name: Deploy PDF & Image Studio to GitHub Pages
+name: Deploy PDF Studio to GitHub Pages
 
 on:
   push:

@@ -1,45 +1,42 @@
-# PDF & Image Studio
+# PDF Studio
 
-A fast, zero-server, privacy-first browser utility for organizing PDFs and processing images entirely on your device. No files are ever uploaded to a backend.
+A zero-upload, privacy-first browser PDF suite designed with Swiss Precision Print & Archival clarity. Every operation runs entirely inside your browser using `pdf-lib`, `pdfjs-dist`, HTML5 Canvas, `jszip`, and lazy-loaded `tesseract.js` WebAssembly.
 
 **Live site:** [michaelrussell4.github.io/pdf-studio](https://michaelrussell4.github.io/pdf-studio/)
 
 ## Features
 
-### PDF Workbench
-- Upload multiple PDFs **and** PNG/JPG images to combine into a single PDF
-- Visual thumbnail grid rendered locally with `pdfjs-dist` (in-thread worker, zero external CDN requests)
-- Drag-and-drop reordering plus accessible **Move Left / Move Right** keyboard buttons
+### 01 · Organize & Split
+- Combine multiple PDFs **and** images (PNG, JPG, WebP) into one PDF
+- Drag-and-drop thumbnail grid plus accessible **Move Left / Move Right** controls
 - Per-page rotate (90° CCW/CW), duplicate, delete, and high-res modal preview
-- Bulk selection tools (Select All, Clear, Invert, Rotate Selected, Delete Selected, Export Selected, Reverse Order)
-- Split & slice: extract custom page ranges (e.g. `1-3, 5, 8-10`), split into individual 1-page PDFs (`.zip`), or split every `N` pages (`.zip`)
-- Optional AcroForm flattening on export via `pdf-lib`
+- Bulk selection tools (All, None, Invert, Rotate Selected, Delete Selected, Export Selected, Reverse Order)
+- Extract custom page ranges (e.g. `1-3, 5, 8-10`), split 1/page ZIP, or split every `N` pages into a ZIP
+- Optional AcroForm flattening on export
 
-### Transparent Background Maker
-- Auto-detects the border background color and removes it instantaneously with live preview
-- **Flood Fill** (preserves matching interior details) and **Global** (color-key everywhere) modes
-- Interactive **Erase Pocket** click tool to punch out enclosed regions (e.g. inside letters like `O`, `A`, `e`) plus **Pick Color** eyedropper
-- Adjustable **Tolerance**, **Edge Softness** feathering, **Defringe** halo removal, and **Auto-Trim** with custom padding
-- Backdrop switcher (Checkerboard, Dark, Light, Indigo), draggable **Split Compare** slider, and **Hold Original** peek
-- Full-resolution **PNG / WebP** download, **Copy PNG**, batch **ZIP** export, and one-click handoff to **To SVG** or **Compress**
+### 02 · Sign & Fill
+- Draw signatures on a smooth quadratic Bezier canvas pad (Obsidian Black, Archival Navy, Signal Crimson)
+- Type signatures rendered to crisp PNG (Editorial Italic, Formal Script, Swiss Mono)
+- Quick stamps for **Initials**, **Today's Date** (`M/D/YYYY`, `YYYY-MM-DD`, Long), **Text Fields**, and **Checkmarks (`✓`)**
+- Click-to-place or drop directly onto any page, drag to reposition, corner-handle or slider resize, delete selected overlay
+- Exports flattened signed PDF with accurate DOM → PDF coordinate mapping (including origin flip and page `/Rotate` angles `0°/90°/180°/270°`)
 
-### Raster to SVG Vectorizer
-- Drop or paste (`Ctrl+V`) one or multiple PNG, JPG, or WebP images
-- Live side-by-side **Original vs. Vectorized SVG** comparison with checkerboard transparency toggle
-- Presets (`Posterized`, `Detailed`, `Curvy`, `Sharp`, `Grayscale`, `Silhouette`) plus fine controls for color count, path simplification, smoothness, and trace resolution
-- Copy sanitized SVG markup, download individual `.svg`, send directly to **Transparent BG**, or batch-trace & download all as `.zip`
+### 03 · True Rasterized Redaction
+- Click and drag opaque black boxes across sensitive text, SSNs, account numbers, or images
+- **Irreversible bitmap redaction:** redacted pages are rendered at `2×`, `2.5×`, or `3×` DPI onto HTML5 Canvas, black pixels are burned directly into the raster image, and brand-new image-backed PDF pages are built via `pdf-lib`
+- Optional toggle to rasterize **ALL** pages (including unredacted) and strip metadata on export
+- Clear audit counter showing boxes placed and pages rasterized
 
-### Batch Image Compressor
-- Upload, drop, or paste (`Ctrl+V`) multiple PNG, JPG, WebP, or BMP images
-- Live auto-compression with debounced preview updates
-- Convert to **WebP**, **JPEG** (customizable background color for transparency), or lossless **PNG**
-- Resize with max width/height presets (`Original`, `1920×1080`, `1280×720`, `800×800`) without upscaling
-- Quality slider, total savings summary, click-to-inspect preview modal, one-click handoff to **Transparent BG**, individual download, and **Download All (.zip)**
+### 04 · Watermark & Metadata Scrubber
+- **Watermark:** Custom text + presets (`CONFIDENTIAL`, `DRAFT`, `FOR MORTGAGE UNDERWRITING ONLY`, `DO NOT DISTRIBUTE`, `COPY`), styles (`Diagonal`, `Tiled Grid`, `Header/Footer`), opacity, rotation, font size, color, and page scope (`All`, `First Only`, custom range) with live preview
+- **Metadata Inspector & Scrubber:** Reads and displays all PDF Info dictionary fields (`Title`, `Author`, `Subject`, `Keywords`, `Creator`, `Producer`, `CreationDate`, `ModDate`) and detects XMP catalog `/Metadata` streams
+- Edit fields inline or use **1-Click Scrub All Metadata & Save** (clears Info fields and deletes `/Metadata` stream)
 
-### Fast Local UX
-- Each tool is lazy-loaded on demand and stays mounted once visited so loaded files persist across tab switches
-- Press `Ctrl+V` (or `Cmd+V`) on any tab to paste images or screenshots directly from your clipboard
-- Keyboard-accessible tablist (`ArrowLeft` / `ArrowRight` / `Home` / `End`)
+### 05 · Local WASM OCR
+- Lazy-loads `tesseract.js` WebAssembly **only** when you click **Run OCR** — keeping initial page load fast and lean
+- Supports scanned PDFs and image files across English, Spanish, French, German, Italian, and Portuguese
+- Live per-page progress indicator with native `<progress>` bar and clean **Cancel** control
+- Editable extracted text pane with **Copy Text**, **Download `.txt`**, **Download `.md`**, and **Download Searchable PDF** (overlays invisible positioned OCR words from Tesseract bounding boxes onto page images so exported PDFs are genuinely selectable and searchable)
 
 ## Local Development
 
@@ -57,6 +54,6 @@ npm run build
 
 ## Architecture & Privacy
 
-- **Zero backend / zero tracking:** All PDF parsing, rendering, merging, image resizing, compression, SVG tracing, and ZIP packaging run inside the browser using `pdf-lib`, `pdfjs-dist`, `imagetracerjs`, HTML5 Canvas, `DOMPurify`, and `jszip`.
-- **Theme support:** Follows OS light/dark preference automatically with a manual override persisted in `localStorage`.
-- **Deployment:** Static build published to GitHub Pages via `.github/workflows/deploy.yml`.
+- **Zero backend / zero tracking:** PDF parsing, rendering, signing, redaction, watermarking, metadata scrubbing, and OCR happen locally in browser memory.
+- **Theme support:** Follows OS light/dark preference automatically with a manual override synced via `localStorage` and `<meta name="color-scheme">`.
+- **Deployment:** Static Vite build published to GitHub Pages via `.github/workflows/deploy.yml`.

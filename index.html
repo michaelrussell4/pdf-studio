@@ -4,20 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
-    <script>
-      try {
-        var s = localStorage.getItem('color-scheme');
-        if (s === 'light' || s === 'dark') {
-          document.querySelector('meta[name="color-scheme"]').content = s;
-        }
-      } catch (e) {}
-    </script>
+    <script>try{document.querySelector('meta[name="color-scheme"]').content=localStorage.getItem("color-scheme")??"light dark"}catch{}</script>
     <meta
       name="description"
-      content="Free, zero-server browser utility to merge, split, rotate, and reorder PDFs, make transparent image backgrounds, vectorize raster images to SVG, and batch compress images locally."
+      content="Zero-upload browser PDF suite: merge, split, reorder, sign &amp; fill, true rasterized redaction, watermark, metadata scrubber, and local WASM OCR."
     />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <title>PDF &amp; Image Studio — Local Browser Utility</title>
+    <title>PDF Studio — Local Precision PDF Suite</title>
   </head>
   <body>
     <div id="root"></div>

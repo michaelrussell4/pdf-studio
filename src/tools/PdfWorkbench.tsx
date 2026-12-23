@@ -25,7 +25,7 @@ import { usePasteFiles } from '../utils/usePasteFiles.ts';
 import { yieldToMain } from '../utils/yieldToMain.ts';
 import { useToast } from '../components/Toast.tsx';
 import { ModalDialog } from '../components/ModalDialog.tsx';
-import type { HandoffFile } from './BackgroundRemover.tsx';
+import type { HandoffFile } from '../types/handoff.ts';
 
 export interface PdfWorkbenchProps {
   active: boolean;
@@ -753,7 +753,10 @@ export function PdfWorkbench({ active, incomingFile }: PdfWorkbenchProps) {
                     </div>
 
                     {/* Thumbnail */}
-                    <div className="relative flex h-44 items-center justify-center overflow-hidden bg-slate-100 p-2 dark:bg-slate-900">
+                    <div
+                      className="relative flex h-44 items-center justify-center overflow-hidden p-2"
+                      style={{ backgroundColor: 'var(--bg-canvas)' }}
+                    >
                       <img
                         src={page.thumbUrl}
                         alt={`Page ${idx + 1} from ${page.sourceName}`}
