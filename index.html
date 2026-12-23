@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var s = localStorage.getItem('color-scheme');
+        if (s === 'light' || s === 'dark') {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (e) {}
+    </script>
+    <meta
+      name="description"
+      content="Free, zero-server browser utility to merge, split, rotate, and reorder PDFs, vectorize raster images to SVG, and batch compress images locally."
+    />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>PDF &amp; Image Studio — Local Browser Utility</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
